@@ -104,7 +104,7 @@ dependencies {
 
  implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
 
- implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
+ implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
 
  // Flexible and interval work. WorkManager enforces a 15 minute minimum period,
  // which is why shorter intervals stay on AlarmManager.
