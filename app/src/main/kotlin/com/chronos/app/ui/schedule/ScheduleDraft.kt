@@ -16,6 +16,7 @@ enum class RepeatOption(val label: String, val description: String) {
     DAILY("Every day", "The same time, every day"),
     WEEKDAYS("Weekdays", "Monday to Friday"),
     WEEKLY("Weekly", "Once a week, on today's weekday"),
+    INTERVAL("Every N minutes", "Repeats through the day at a fixed interval"),
 }
 
 // What the schedule does when it fires. Only the two actions the device can honour
@@ -33,14 +34,32 @@ data class ScheduleDraft(
     val repeat: RepeatOption = RepeatOption.DAILY,
     val action: ActionOption = ActionOption.NOTIFY,
     val url: String = "",
+    val intervalMinutes: Int = 30,
 ) {
     val timeLabel: String get() = String.format("%02d:%02d", hour, minute)
+
+    fun withIntervalStep(delta: Int): ScheduleDraft =
+        copy(intervalMinutes = (intervalMinutes + delta).coerceIn(MIN_INTERVAL_MINUTES, MAX_INTERVAL_MINUTES))
+
+    companion object {
+        const val MIN_INTERVAL_MINUTES = 5
+        const val MAX_INTERVAL_MINUTES = 1440
+    }
 
     fun validate(): List<String> {
         val errors = mutableListOf<String>()
         if (name.isBlank()) errors.add("Give the schedule a name")
         if (hour !in 0..23) errors.add("Hour must be between 0 and 23")
         if (minute !in 0..59) errors.add("Minute must be between 0 and 59")
+        if (repeat == RepeatOption.INTERVAL) {
+            // Below five minutes an alarm storm is worse than the automation is worth.
+            if (intervalMinutes !in MIN_INTERVAL_MINUTES..MAX_INTERVAL_MINUTES) {
+                errors.add(
+                    "Interval must be between " + MIN_INTERVAL_MINUTES + " and " +
+                        MAX_INTERVAL_MINUTES + " minutes",
+                )
+            }
+        }
         if (action == ActionOption.OPEN_LINK) {
             val link = url.trim()
             if (link.isBlank()) {
@@ -102,6 +121,17 @@ data class ScheduleDraft(
                         DayOfWeek.THURSDAY,
                         DayOfWeek.FRIDAY,
                     ),
+                ),
+                action = toActionSpec(),
+            )
+
+            RepeatOption.INTERVAL -> Schedule(
+                id = id,
+                name = title,
+                kind = ScheduleKind.INTERVAL,
+                recurrence = Recurrence(
+                    type = RecurrenceType.INTERVAL,
+                    intervalMinutes = intervalMinutes.toLong(),
                 ),
                 action = toActionSpec(),
             )

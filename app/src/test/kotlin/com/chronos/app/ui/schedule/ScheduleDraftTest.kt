@@ -127,4 +127,29 @@ class ScheduleDraftTest {
         val spec = ScheduleDraft(name = "  ").toActionSpec()
         assertEquals("Chronos schedule", spec.params["message"])
     }
+
+    @Test
+    fun `an interval draft becomes interval recurrence`() {
+        val schedule = ScheduleDraft(name = "Check inbox", repeat = RepeatOption.INTERVAL, intervalMinutes = 90)
+            .toSchedule("id-8", now)
+
+        assertEquals(ScheduleKind.INTERVAL, schedule.kind)
+        val recurrence = schedule.recurrence!!
+        assertEquals(RecurrenceType.INTERVAL, recurrence.type)
+        assertEquals(90L, recurrence.intervalMinutes)
+    }
+
+    @Test
+    fun `an interval below the floor is rejected`() {
+        val errors = ScheduleDraft(name = "Too often", repeat = RepeatOption.INTERVAL, intervalMinutes = 1).validate()
+        assertTrue(errors.any { it.contains("between 5 and 1440") })
+    }
+
+    @Test
+    fun `interval stepping clamps instead of leaving the range`() {
+        val draft = ScheduleDraft(repeat = RepeatOption.INTERVAL, intervalMinutes = 5)
+        assertEquals(5, draft.withIntervalStep(-5).intervalMinutes)
+        val high = ScheduleDraft(repeat = RepeatOption.INTERVAL, intervalMinutes = 1440)
+        assertEquals(1440, high.withIntervalStep(5).intervalMinutes)
+    }
 }
