@@ -2,7 +2,6 @@ package com.chronos.app.data
 
 import com.chronos.core.action.ActionSpec
 import com.chronos.core.scheduling.Recurrence
-import com.chronos.core.action.ActionSpec
 import com.chronos.core.scheduling.RecurrenceType
 import com.chronos.core.scheduling.Schedule
 import com.chronos.core.scheduling.ScheduleKind
@@ -113,8 +112,9 @@ class ScheduleMapperTest {
             action = ActionSpec.openUrl("https://example.com/dashboard"),
         )
         val roundTripped = ScheduleMapper.toDomain(ScheduleMapper.toEntity(original))
-        assertEquals(ActionSpec.OPEN_URL, roundTripped.action!!.type)
-        assertEquals("https://example.com/dashboard", roundTripped.action.params["url"])
+        val action = roundTripped.action!!
+        assertEquals(ActionSpec.OPEN_URL, action.type)
+        assertEquals("https://example.com/dashboard", action.params["url"])
     }
 
     @Test

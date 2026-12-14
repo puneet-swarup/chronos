@@ -93,8 +93,9 @@ class ScheduleDraftTest {
     @Test
     fun `a notification schedule carries the name as its message`() {
         val schedule = ScheduleDraft(name = "Morning run").toSchedule("id-6", now)
-        assertEquals(ActionSpec.NOTIFICATION, schedule.action!!.type)
-        assertEquals("Morning run", schedule.action.params["message"])
+        val action = schedule.action!!
+        assertEquals(ActionSpec.NOTIFICATION, action.type)
+        assertEquals("Morning run", action.params["message"])
     }
 
     @Test
@@ -104,8 +105,9 @@ class ScheduleDraftTest {
             action = ActionOption.OPEN_LINK,
             url = "https://example.com/dashboard",
         ).toSchedule("id-7", now)
-        assertEquals(ActionSpec.OPEN_URL, schedule.action!!.type)
-        assertEquals("https://example.com/dashboard", schedule.action.params["url"])
+        val action = schedule.action!!
+        assertEquals(ActionSpec.OPEN_URL, action.type)
+        assertEquals("https://example.com/dashboard", action.params["url"])
     }
 
     @Test
