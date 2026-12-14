@@ -2,7 +2,6 @@ package com.chronos.app.ui.schedule
 
 import com.chronos.core.action.ActionSpec
 import com.chronos.core.scheduling.Recurrence
-import com.chronos.core.action.ActionSpec
 import com.chronos.core.scheduling.RecurrenceType
 import com.chronos.core.scheduling.Schedule
 import com.chronos.core.scheduling.ScheduleKind

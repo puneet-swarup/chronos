@@ -15,40 +15,56 @@ class AndroidPlatformPerformer(
     private val notifier: ExecutionNotifier,
 ) : PlatformPerformer {
 
-    override fun perform(spec: ActionSpec, title: String): PerformOutcome = when (spec.type) {
-        ActionSpec.NOTIFICATION -> {
-            val message = spec.params["message"].orEmpty().ifBlank { title }
-            runCatching { notifier.notify(title, message) }
-                .fold(
-                    onSuccess = { PerformOutcome.Done },
-                    onFailure = { error ->
-                        // The usual cause is POST_NOTIFICATIONS being denied.
-                        if (error is SecurityException) {
-                            PerformOutcome.Failed("NOTIFICATION_PERMISSION", "Notification permission is not granted")
-                        } else {
-                            PerformOutcome.Failed("NOTIFY_FAILED", error.message ?: "Could not post the notification")
-                        }
-                    },
-                )
+    override fun perform(spec: ActionSpec, title: String): PerformOutcome {
+        return when (spec.type) {
+            ActionSpec.NOTIFICATION -> performNotification(spec, title)
+            ActionSpec.OPEN_URL -> performOpenUrl(spec)
+            ActionSpec.LAUNCH_APP -> performLaunchApp(spec)
+            // Sequencing is the workflow engine's job, not the device's.
+            ActionSpec.DELAY -> PerformOutcome.Done
+            else -> PerformOutcome.Unavailable("No device behaviour for action '" + spec.type + "'")
         }
+    }
 
-        ActionSpec.OPEN_URL -> {
-            val url = spec.params["url"].orEmpty()
-            if (url.isBlank()) return PerformOutcome.Failed("INVALID_URL", "No URL was stored for this action")
-            startIntent(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+    private fun performNotification(spec: ActionSpec, title: String): PerformOutcome {
+        val message = spec.params["message"].orEmpty().ifBlank { title }
+        return runCatching { notifier.notify(title, message) }.fold(
+            onSuccess = { PerformOutcome.Done },
+            onFailure = { error ->
+                // The usual cause is POST_NOTIFICATIONS being denied.
+                if (error is SecurityException) {
+                    PerformOutcome.Failed(
+                        "NOTIFICATION_PERMISSION",
+                        "Notification permission is not granted",
+                    )
+                } else {
+                    PerformOutcome.Failed(
+                        "NOTIFY_FAILED",
+                        error.message ?: "Could not post the notification",
+                    )
+                }
+            },
+        )
+    }
+
+    private fun performOpenUrl(spec: ActionSpec): PerformOutcome {
+        val url = spec.params["url"].orEmpty()
+        if (url.isBlank()) {
+            return PerformOutcome.Failed("INVALID_URL", "No URL was stored for this action")
         }
+        return startIntent(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+    }
 
-        ActionSpec.LAUNCH_APP -> {
-            val packageName = spec.params["package"].orEmpty()
-            if (packageName.isBlank()) return PerformOutcome.Failed("INVALID_PACKAGE", "No package was stored")
-            val launch = context.packageManager.getLaunchIntentForPackage(packageName)
-                ?: return PerformOutcome.Unavailable("Android will not let Chronos launch " + packageName + " directly")
-            startIntent(launch)
+    private fun performLaunchApp(spec: ActionSpec): PerformOutcome {
+        val packageName = spec.params["package"].orEmpty()
+        if (packageName.isBlank()) {
+            return PerformOutcome.Failed("INVALID_PACKAGE", "No package was stored for this action")
         }
-
-        ActionSpec.DELAY -> PerformOutcome.Done // Sequencing is the workflow engine's job.
-
-        else -> PerformOutcome.Unavailable("No device behaviour for action '" + spec.type + "'")
+        val launch = context.packageManager.getLaunchIntentForPackage(packageName)
+            ?: return PerformOutcome.Unavailable(
+                "Android will not let Chronos launch " + packageName + " directly",
+            )
+        return startIntent(launch)
     }
 
     private fun startIntent(intent: Intent): PerformOutcome = runCatching {
@@ -60,7 +76,9 @@ class AndroidPlatformPerformer(
         onSuccess = { PerformOutcome.Done },
         onFailure = { error ->
             Log.w(TAG, "could not start activity", error)
-            PerformOutcome.Unavailable("Android blocked opening another app: " + (error.message ?: "unknown"))
+            PerformOutcome.Unavailable(
+                "Android blocked opening another app: " + (error.message ?: "unknown"),
+            )
         },
     )
 
