@@ -1,18 +1,21 @@
 package com.chronos.app.scheduling
 
+import com.chronos.app.action.ActionDispatcher
+import com.chronos.app.action.DispatchOutcome
 import com.chronos.app.data.ExecutionEntity
+import com.chronos.app.data.ScheduleMapper
 import com.chronos.app.data.ScheduleRepository
-import com.chronos.app.notifications.ExecutionNotifier
 import java.time.Clock
 
-// Runs one schedule after its alarm fires: records the attempt, tells the user,
-// then re-arms the next occurrence.
+// Runs one schedule after its alarm or work item fires: perform the action, record
+// the attempt, then re-arm the next occurrence.
 //
-// Every outcome is written to the executions table, including the failures. An
-// automation that fails silently is worse than one that does not run.
+// Every outcome is written to the executions table, including the ones where the
+// action could not be performed. An automation that fails silently is worse than
+// one that does not run.
 class ScheduleExecutor(
     private val repository: ScheduleRepository,
-    private val notifier: ExecutionNotifier,
+    private val dispatcher: ActionDispatcher,
     private val reconciler: ScheduleReconciler,
     private val clock: Clock = Clock.systemDefaultZone(),
 ) {
@@ -22,54 +25,70 @@ class ScheduleExecutor(
         val entity = repository.get(scheduleId)
 
         if (entity == null) {
-            repository.recordExecution(
-                ExecutionEntity(
-                    scheduleId = scheduleId,
-                    state = STATE_SKIPPED,
-                    scheduledAt = firedAt,
-                    startedAt = firedAt,
-                    finishedAt = firedAt,
-                    errorCode = "SCHEDULE_MISSING",
-                    errorMessage = "No schedule with id " + scheduleId,
-                ),
+            record(
+                scheduleId = scheduleId,
+                state = STATE_SKIPPED,
+                firedAt = firedAt,
+                errorCode = "SCHEDULE_MISSING",
+                errorMessage = "No schedule with id " + scheduleId,
             )
             return
         }
 
+        val spec = ScheduleMapper.actionOf(entity)
+        val title = entity.name.ifBlank { entity.id }
         try {
-            notifier.notifyScheduleFired(entity)
-            repository.recordExecution(
-                ExecutionEntity(
+            when (val outcome = dispatcher.dispatch(spec, title)) {
+                is DispatchOutcome.Done -> record(scheduleId, STATE_FIRED, firedAt)
+                is DispatchOutcome.Skipped -> record(
                     scheduleId = scheduleId,
-                    state = STATE_FIRED,
-                    scheduledAt = firedAt,
-                    startedAt = firedAt,
-                    finishedAt = clock.millis(),
-                ),
-            )
-        } catch (t: Throwable) {
-            // The usual cause is POST_NOTIFICATIONS being denied on Android 13+.
-            repository.recordExecution(
-                ExecutionEntity(
+                    state = STATE_SKIPPED,
+                    firedAt = firedAt,
+                    errorCode = "ACTION_UNAVAILABLE",
+                    errorMessage = outcome.reason,
+                )
+
+                is DispatchOutcome.Failed -> record(
                     scheduleId = scheduleId,
                     state = STATE_FAILED,
-                    scheduledAt = firedAt,
-                    startedAt = firedAt,
-                    finishedAt = clock.millis(),
-                    errorCode = errorCodeFor(t),
-                    errorMessage = t.message ?: t::class.java.simpleName,
-                ),
+                    firedAt = firedAt,
+                    errorCode = outcome.errorCode,
+                    errorMessage = outcome.message,
+                )
+            }
+        } catch (t: Throwable) {
+            record(
+                scheduleId = scheduleId,
+                state = STATE_FAILED,
+                firedAt = firedAt,
+                errorCode = "EXECUTION_FAILED",
+                errorMessage = t.message ?: t::class.java.simpleName,
             )
         } finally {
-            // Re-arm regardless: the next occurrence must not depend on whether
-            // this one could be announced.
+            // Re-arm regardless: the next occurrence must not depend on whether this
+            // one succeeded.
             reconciler.reconcile()
         }
     }
 
-    private fun errorCodeFor(t: Throwable): String = when (t) {
-        is SecurityException -> "NOTIFICATION_PERMISSION"
-        else -> "EXECUTION_FAILED"
+    private suspend fun record(
+        scheduleId: String,
+        state: String,
+        firedAt: Long,
+        errorCode: String? = null,
+        errorMessage: String? = null,
+    ) {
+        repository.recordExecution(
+            ExecutionEntity(
+                scheduleId = scheduleId,
+                state = state,
+                scheduledAt = firedAt,
+                startedAt = firedAt,
+                finishedAt = clock.millis(),
+                errorCode = errorCode,
+                errorMessage = errorMessage,
+            ),
+        )
     }
 
     companion object {

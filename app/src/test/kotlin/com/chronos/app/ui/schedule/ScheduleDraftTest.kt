@@ -1,5 +1,6 @@
 package com.chronos.app.ui.schedule
 
+import com.chronos.core.action.ActionSpec
 import com.chronos.core.scheduling.RecurrenceType
 import com.chronos.core.scheduling.ScheduleKind
 import java.time.DayOfWeek
@@ -87,5 +88,43 @@ class ScheduleDraftTest {
     @Test
     fun `the time label is zero padded`() {
         assertEquals("07:05", ScheduleDraft(hour = 7, minute = 5).timeLabel)
+    }
+
+    @Test
+    fun `a notification schedule carries the name as its message`() {
+        val schedule = ScheduleDraft(name = "Morning run").toSchedule("id-6", now)
+        val action = schedule.action!!
+        assertEquals(ActionSpec.NOTIFICATION, action.type)
+        assertEquals("Morning run", action.params["message"])
+    }
+
+    @Test
+    fun `an open-link schedule carries the url`() {
+        val schedule = ScheduleDraft(
+            name = "Open the dashboard",
+            action = ActionOption.OPEN_LINK,
+            url = "https://example.com/dashboard",
+        ).toSchedule("id-7", now)
+        val action = schedule.action!!
+        assertEquals(ActionSpec.OPEN_URL, action.type)
+        assertEquals("https://example.com/dashboard", action.params["url"])
+    }
+
+    @Test
+    fun `an open-link schedule without a link is rejected`() {
+        val errors = ScheduleDraft(name = "x", action = ActionOption.OPEN_LINK, url = "").validate()
+        assertEquals(listOf("Enter a link to open"), errors)
+    }
+
+    @Test
+    fun `an open-link schedule rejects a non-http link`() {
+        val errors = ScheduleDraft(name = "x", action = ActionOption.OPEN_LINK, url = "ftp://nope").validate()
+        assertEquals(listOf("The link must start with http:// or https://"), errors)
+    }
+
+    @Test
+    fun `a blank name still gets a usable notification message`() {
+        val spec = ScheduleDraft(name = "  ").toActionSpec()
+        assertEquals("Chronos schedule", spec.params["message"])
     }
 }

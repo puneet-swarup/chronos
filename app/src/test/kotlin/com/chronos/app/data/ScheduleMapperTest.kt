@@ -1,5 +1,6 @@
 package com.chronos.app.data
 
+import com.chronos.core.action.ActionSpec
 import com.chronos.core.scheduling.Recurrence
 import com.chronos.core.scheduling.RecurrenceType
 import com.chronos.core.scheduling.Schedule
@@ -99,5 +100,52 @@ class ScheduleMapperTest {
         )
         val error = runCatching { ScheduleMapper.toDomain(entity) }.exceptionOrNull()
         assertTrue(error is IllegalArgumentException)
+    }
+
+    @Test
+    fun `the action survives a round trip through the row`() {
+        val original = Schedule(
+            id = "s4",
+            name = "Open dashboard",
+            kind = ScheduleKind.RECURRENCE,
+            recurrence = Recurrence(type = RecurrenceType.DAILY, time = LocalTime.of(9, 0)),
+            action = ActionSpec.openUrl("https://example.com/dashboard"),
+        )
+        val roundTripped = ScheduleMapper.toDomain(ScheduleMapper.toEntity(original))
+        val action = roundTripped.action!!
+        assertEquals(ActionSpec.OPEN_URL, action.type)
+        assertEquals("https://example.com/dashboard", action.params["url"])
+    }
+
+    @Test
+    fun `a row written before schema 2 defaults to a notification action`() {
+        val entity = ScheduleEntity(
+            id = "old",
+            name = "Legacy",
+            kind = ScheduleKind.FIXED.name,
+            recurrenceJson = null,
+            fixedDateTime = "2026-12-15T08:00",
+            enabled = true,
+            nextRun = null,
+        )
+        assertEquals(ActionSpec.NOTIFICATION, ScheduleMapper.actionOf(entity).type)
+    }
+
+    @Test
+    fun `unreadable action params degrade to an empty map rather than crashing`() {
+        val entity = ScheduleEntity(
+            id = "bad",
+            name = "Bad",
+            kind = ScheduleKind.FIXED.name,
+            recurrenceJson = null,
+            fixedDateTime = "2026-12-15T08:00",
+            enabled = true,
+            nextRun = null,
+            actionType = ActionSpec.OPEN_URL,
+            actionParamsJson = "{not json",
+        )
+        val action = ScheduleMapper.actionOf(entity)
+        assertEquals(ActionSpec.OPEN_URL, action.type)
+        assertTrue(action.params.isEmpty())
     }
 }

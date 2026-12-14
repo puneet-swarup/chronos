@@ -10,7 +10,6 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.chronos.app.MainActivity
 import com.chronos.app.R
-import com.chronos.app.data.ScheduleEntity
 
 // Creates the notification channels Chronos posts on. Must run before anything
 // tries to notify, so it is called from Application.onCreate.
@@ -36,10 +35,12 @@ object NotificationChannels {
 // the feature, and a custom layout would only add surface area to break.
 class ExecutionNotifier(private val context: Context) {
 
-    fun notifyScheduleFired(schedule: ScheduleEntity) {
+    // Title and body come from the action, so an "open a link" schedule does not
+    // claim to be a plain reminder.
+    fun notify(title: String, message: String) {
         val openApp = PendingIntent.getActivity(
             context,
-            schedule.id.hashCode(),
+            title.hashCode(),
             Intent(context, MainActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
@@ -47,8 +48,8 @@ class ExecutionNotifier(private val context: Context) {
 
         val notification = NotificationCompat.Builder(context, NotificationChannels.SCHEDULES)
             .setSmallIcon(R.drawable.ic_stat_chronos)
-            .setContentTitle(schedule.displayName())
-            .setContentText("Scheduled by Chronos")
+            .setContentTitle(title)
+            .setContentText(message)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setAutoCancel(true)
@@ -58,8 +59,6 @@ class ExecutionNotifier(private val context: Context) {
         // On Android 13+ this throws SecurityException without POST_NOTIFICATIONS.
         // The executor turns that into a FAILED execution row rather than a
         // notification that quietly never appeared.
-        NotificationManagerCompat.from(context).notify(schedule.id.hashCode(), notification)
+        NotificationManagerCompat.from(context).notify(title.hashCode(), notification)
     }
 }
-
-private fun ScheduleEntity.displayName(): String = name.ifBlank { id }

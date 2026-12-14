@@ -1,5 +1,6 @@
 package com.chronos.app.ui.schedule
 
+import com.chronos.core.action.ActionSpec
 import com.chronos.core.scheduling.Recurrence
 import com.chronos.core.scheduling.RecurrenceType
 import com.chronos.core.scheduling.Schedule
@@ -17,11 +18,21 @@ enum class RepeatOption(val label: String, val description: String) {
     WEEKLY("Weekly", "Once a week, on today's weekday"),
 }
 
+// What the schedule does when it fires. Only the two actions the device can honour
+// without extra discovery are offered; launch_app needs installed-app discovery
+// (M6) and would otherwise be a button that always fails.
+enum class ActionOption(val label: String, val description: String) {
+    NOTIFY("Notification", "Post a notification with this name"),
+    OPEN_LINK("Open a link", "Open a URL or app deep link"),
+}
+
 data class ScheduleDraft(
     val name: String = "",
     val hour: Int = 7,
     val minute: Int = 0,
     val repeat: RepeatOption = RepeatOption.DAILY,
+    val action: ActionOption = ActionOption.NOTIFY,
+    val url: String = "",
 ) {
     val timeLabel: String get() = String.format("%02d:%02d", hour, minute)
 
@@ -30,7 +41,20 @@ data class ScheduleDraft(
         if (name.isBlank()) errors.add("Give the schedule a name")
         if (hour !in 0..23) errors.add("Hour must be between 0 and 23")
         if (minute !in 0..59) errors.add("Minute must be between 0 and 59")
+        if (action == ActionOption.OPEN_LINK) {
+            val link = url.trim()
+            if (link.isBlank()) {
+                errors.add("Enter a link to open")
+            } else if (!link.startsWith("http://") && !link.startsWith("https://")) {
+                errors.add("The link must start with http:// or https://")
+            }
+        }
         return errors
+    }
+
+    fun toActionSpec(): ActionSpec = when (action) {
+        ActionOption.NOTIFY -> ActionSpec.notification(name.trim().ifBlank { "Chronos schedule" })
+        ActionOption.OPEN_LINK -> ActionSpec.openUrl(url.trim())
     }
 
     fun withHourStep(delta: Int): ScheduleDraft = copy(hour = Math.floorMod(hour + delta, 24))
@@ -52,6 +76,7 @@ data class ScheduleDraft(
                     name = title,
                     kind = ScheduleKind.FIXED,
                     fixedDateTime = at,
+                    action = toActionSpec(),
                 )
             }
 
@@ -60,6 +85,7 @@ data class ScheduleDraft(
                 name = title,
                 kind = ScheduleKind.RECURRENCE,
                 recurrence = Recurrence(type = RecurrenceType.DAILY, time = time),
+                action = toActionSpec(),
             )
 
             RepeatOption.WEEKDAYS -> Schedule(
@@ -77,6 +103,7 @@ data class ScheduleDraft(
                         DayOfWeek.FRIDAY,
                     ),
                 ),
+                action = toActionSpec(),
             )
 
             RepeatOption.WEEKLY -> Schedule(
@@ -88,6 +115,7 @@ data class ScheduleDraft(
                     time = time,
                     weekdays = setOf(now.dayOfWeek),
                 ),
+                action = toActionSpec(),
             )
         }
     }
