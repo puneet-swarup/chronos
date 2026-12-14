@@ -1,6 +1,8 @@
 package com.chronos.app
 
 import android.content.Context
+import com.chronos.app.action.ActionDispatcher
+import com.chronos.app.action.AndroidPlatformPerformer
 import com.chronos.app.data.ChronosDatabase
 import com.chronos.app.data.ScheduleRepository
 import com.chronos.app.notifications.ExecutionNotifier
@@ -59,6 +61,9 @@ object ServiceLocator {
     lateinit var scheduleReconciler: ScheduleReconciler
         private set
 
+    lateinit var actionDispatcher: ActionDispatcher
+        private set
+
     lateinit var scheduleExecutor: ScheduleExecutor
         private set
 
@@ -84,9 +89,14 @@ object ServiceLocator {
             alarmScheduler = AlarmScheduler(appContext)
             workScheduler = WorkScheduler(appContext)
             scheduleReconciler = ScheduleReconciler(repository, alarmScheduler, workScheduler)
+            val notifier = ExecutionNotifier(appContext)
+            actionDispatcher = ActionDispatcher(
+                registry = actionRegistry,
+                performer = AndroidPlatformPerformer(appContext, notifier),
+            )
             scheduleExecutor = ScheduleExecutor(
                 repository = repository,
-                notifier = ExecutionNotifier(appContext),
+                dispatcher = actionDispatcher,
                 reconciler = scheduleReconciler,
             )
             appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)

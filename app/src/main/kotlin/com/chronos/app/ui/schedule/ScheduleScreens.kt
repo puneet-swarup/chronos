@@ -206,6 +206,39 @@ fun ScheduleEditorScreen(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
+        Spacer(Modifier.height(20.dp))
+        Text(
+            text = "When it fires",
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        Spacer(Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ActionOption.entries.forEach { option ->
+                FilterChip(
+                    selected = draft.action == option,
+                    onClick = { onChange(draft.copy(action = option)) },
+                    label = { Text(option.label) },
+                )
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = draft.action.description,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (draft.action == ActionOption.OPEN_LINK) {
+            Spacer(Modifier.height(10.dp))
+            OutlinedTextField(
+                value = draft.url,
+                onValueChange = { onChange(draft.copy(url = it)) },
+                label = { Text("Link") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+
         if (state.errors.isNotEmpty()) {
             Spacer(Modifier.height(16.dp))
             Card(
