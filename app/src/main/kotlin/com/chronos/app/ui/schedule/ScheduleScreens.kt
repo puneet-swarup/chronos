@@ -149,13 +149,40 @@ fun ScheduleEditorScreen(
         )
 
         Spacer(Modifier.height(20.dp))
+        if (draft.repeat == RepeatOption.INTERVAL) {
+            Text(
+                text = "Interval",
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Spacer(Modifier.height(8.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = { onChange(draft.withIntervalStep(-5)) }) { Text("-5") }
+                Text(
+                    text = draft.intervalMinutes.toString() + " min",
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                TextButton(onClick = { onChange(draft.withIntervalStep(5)) }) { Text("+5") }
+            }
+            Text(
+                text = if (draft.intervalMinutes >= 15) {
+                    "Handled by WorkManager, which batches long intervals to save battery."
+                } else {
+                    "Handled by an exact alarm, because WorkManager cannot repeat faster than every 15 minutes."
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Spacer(Modifier.height(20.dp))
         Text(
             text = "Time",
             style = MaterialTheme.typography.titleSmall,
             color = MaterialTheme.colorScheme.onSurface,
         )
         Spacer(Modifier.height(8.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        if (draft.repeat != RepeatOption.INTERVAL) Row(verticalAlignment = Alignment.CenterVertically) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text("Hour", style = MaterialTheme.typography.labelMedium)
                 Row(verticalAlignment = Alignment.CenterVertically) {
