@@ -11,7 +11,7 @@ intended it to be.
 | M0 | Toolchain, Gradle skeleton, two modules | Done |
 | M1 | Universal scheduler: recurrence engine, schedule model, execution routing | Done, except DST/timezone wrapper |
 | M2 | Workflow model, deterministic validator, intent compiler | Done, except execution state machine |
-| M3 | Action contract, registry, four built-in actions | Done |
+| M3 | Action contract, registry, four built-in actions | Done, and dispatched — a schedule performs its action |
 | M4 | Android app shell: Compose, navigation, Room, DI | Mostly done — Home screen is wired, five sections are static |
 | M5 | Android scheduling adapters: AlarmManager, WorkManager, reboot and clock-change recovery | Done — both mechanisms arm, fire and re-arm; device verification outstanding |
 | M6 | Integrations: app discovery, device controls, event triggers, capability manager | Not started |
@@ -41,6 +41,11 @@ and the runtime execution state machine with checkpoint/idempotency metadata.
 
 Implemented: `ChronosAction` contract, `ActionRegistry` with capability
 introspection, and the notification, open-URL, launch-app and delay actions.
+
+Dispatch is now wired: `ActionDispatcher` looks an action up by type, validates it,
+executes it, then hands it to `PlatformPerformer` for the device effect. The
+notification and open-link actions are selectable in the editor. Launch-app exists
+but is not offered yet: without installed-app discovery (M6) it could only fail.
 
 ## M4 — Android app shell
 
@@ -75,12 +80,14 @@ Done:
 6. `TimeChangeReceiver` — clock and timezone changes re-plan every schedule.
 7. Launcher and notification icons, so the app no longer ships the default robot.
 
-8. `WorkScheduler` + `ScheduleWorker` — WorkManager owns flexible and interval work,
+8. Interval schedules — the editor can create them, which is what makes the
+   WorkManager path reachable rather than merely present.
+9. `WorkScheduler` + `ScheduleWorker` — WorkManager owns flexible and interval work,
    with unique work per schedule so re-planning replaces rather than duplicates.
    Intervals below WorkManager's 15 minute floor are reported as degraded instead of
    being silently rounded.
-9. `Activity` screen — executions, failures and the last scheduler pass, read from
-   Room and the audit log.
+10. `Activity` screen — executions, failures and the last scheduler pass, read from
+    Room and the audit log.
 
 Still missing:
 
