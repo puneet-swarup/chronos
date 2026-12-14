@@ -8,6 +8,15 @@ versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Action dispatch: a schedule now carries an action and something performs it.
+  `ActionSpec` in core, `ActionDispatcher` (look up, validate, execute, perform) and
+  `PlatformPerformer`, whose Android implementation posts notifications, opens links
+  and launches apps, reporting `Unavailable` when Android blocks a background launch.
+  Schema 1 to 2 adds the action columns with a real migration, so existing schedules
+  survive the upgrade.
+- Interval schedules in the editor ("every N minutes", 5 minute floor), which makes
+  the WorkManager path reachable: 15 minutes and above goes to WorkManager, below
+  that to an exact alarm.
 - Schedule editor: name, time and repeat (once, daily, weekdays, weekly) with a
   schedule list that shows the exact next run, enable/disable switches and delete.
   Saving arms the alarm immediately instead of waiting for the next boot. This was
