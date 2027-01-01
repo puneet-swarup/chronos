@@ -8,6 +8,11 @@ versioning follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Chat log protocol: every conversation is recorded in `chat-log/sessions/` (both
+  sides, append-only), with `AGENTS.md` telling a future session to read and extend
+  it, `tools/check_chat_log.py` validating it in CI, and `tools/chat_log_to_jsonl.py`
+  converting a session for machines. The first session is reconstructed from the
+  conversation that built this repository.
 - Action dispatch: a schedule now carries an action and something performs it.
   `ActionSpec` in core, `ActionDispatcher` (look up, validate, execute, perform) and
   `PlatformPerformer`, whose Android implementation posts notifications, opens links

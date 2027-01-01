@@ -49,6 +49,10 @@ jobs:
       - name: Ensure Gradle wrapper is executable
         run: chmod +x ./gradlew
 
+      # The chat log is part of the repository, so it is checked like the rest.
+      - name: Validate the chat log
+        run: python3 tools/check_chat_log.py
+
       - name: Unit tests
         run: ./gradlew --no-daemon --stacktrace test
 
